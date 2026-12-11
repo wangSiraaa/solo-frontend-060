@@ -1,0 +1,14 @@
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+const server = await createServer({ server:{port:4173,host:'127.0.0.1'}, logLevel:'error' });
+await server.listen();
+const libPath='/workspace/.libs/root/usr/lib/aarch64-linux-gnu:/workspace/.libs/root/lib/aarch64-linux-gnu:/workspace/.libs/root/usr/lib:/workspace/.libs/root/lib';
+const b = await chromium.launch({ env:{...process.env, LD_LIBRARY_PATH:libPath} });
+const p = await b.newPage();
+const rows=[];
+p.on('response', async r=>{ try{ if(r.url().includes('127.0.0.1')&&!r.url().includes('favicon')){ const body=await r.body(); rows.push([r.url().replace(/http:\/\/127.0.0.1:4173/,''), body.length, r.request().resourceType()]); } }catch{} });
+await p.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
+await p.waitForTimeout(500);
+for(const x of rows) console.log(String(x[1]).padStart(6), x[2].padEnd(12), x[0]);
+console.log('TOTAL', rows.reduce((s,x)=>s+x[1],0));
+await b.close(); await server.close();
